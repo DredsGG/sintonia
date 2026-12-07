@@ -7,10 +7,16 @@
   const I = globalThis.SINT_I18N, C = globalThis.SINT_COMUM, DEF = globalThis.SINT_DEF;
   if (!ext || !ext.runtime || !I || !C || !DEF) return;
 
-  // Instância única por aba: a extensão recarregada injeta uma nova, e a antiga (órfã) para sozinha.
+  // Instância única por aba (v1.2.3): a página NÃO desliga a Sintonia.
+  //  · Reinjeção com a extensão viva (mesmo mundo isolado): a instância nova acha a velha em globalThis.SINT (a página não alcança o mundo
+  //    isolado) e chama SINT.parar(). Nada passa por evento do DOM.
+  //  · Recarga da extensão: a velha fica órfã (chrome.runtime.id some) e se desliga sozinha no planoB (1 s). O evento 'sintonia-takeover' continua
+  //    sendo disparado só para instâncias órfãs de versões antigas; aqui o ouvinte só obedece se esta instância já está órfã. Forjado pela
+  //    página com a extensão viva, é ignorado.
+  try { const velha = globalThis.SINT; if (velha && typeof velha.parar === 'function') velha.parar(); } catch (_) {}
   document.dispatchEvent(new Event('sintonia-takeover'));
   let dead = false;
-  const onTakeover = () => stop();
+  const onTakeover = () => { if (!alive()) stop(); };
   setTimeout(() => document.addEventListener('sintonia-takeover', onTakeover), 0);
   const alive = () => { try { return !dead && !!ext.runtime.id; } catch (_) { return false; } };
 
@@ -42,7 +48,8 @@
   }
 
   // ───────────────────────── ponte com o mundo MAIN ─────────────────────────
-  let seq = 0, mainOk = false, mainInfo = null; // mainInfo.player = false: a ponte está de pé mas a API do player sumiu
+  let seq = 0, mainOk = false, mainInfo = null,  chaves = []; // chaves: segredos das instâncias MAIN vistas (a nova e, por instantes, a velha), só para desligá-las na troca de instância (v1.2.3)
+  // mainInfo.player // mainInfo.player = false: a ponte está de pé mas a API do player sumiu
   const pend = new Map();
   function bridge(op, ...args) {
     return new Promise((ok) => {
@@ -52,15 +59,77 @@
       document.dispatchEvent(new CustomEvent('sintonia:c', { detail: JSON.stringify({ id, op, args }) }));
     });
   }
+  // v1.2.3 · 'sintonia:e' vem do mundo MAIN, que é o da página: qualquer script dela pode disparar o mesmo evento. Nada aqui autentica o
+  // remetente (um segredo trocado por evento seria legível pela página do mesmo jeito); o que se garante é o FORMATO: só tipos conhecidos,
+  // campos conferidos um a um e reconstruídos (campo desconhecido não passa), tamanho limitado, 'res' só para pedido pendente.
+  const MAX_EVT = 2e6;
+  const isStr = (v, n) => typeof v === 'string' && v.length <= n;
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const opt = (v, ok) => v === undefined || v === null || ok(v);
+  const reVid = /^[\w-]{11}$/, reUC = /^UC[\w-]{20,30}$/, reCanalId = /^(UC[\w-]{20,30}|h:@\S{1,100})$/;
+  const vidOk = (v) => v === undefined || v === '' || (typeof v === 'string' && reVid.test(v));
+  function canalOk(c) {
+    if (c === null || c === undefined) return null;
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !reCanalId.test(c.id) || typeof (c.nome || '') !== 'string' || !opt(c.fonte, (f) => ['api', 'inicial', 'dom', 'dom-handle'].includes(f))) return false;
+    return { id: c.id, nome: (c.nome || '').slice(0, 200), fonte: c.fonte };
+  }
+  // devolve o objeto reconstruído, ou null se qualquer campo estiver fora do formato
+  function infoOk(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    if (!vidOk(d.videoId) || !opt(d.player, (v) => typeof v === 'boolean') || !opt(d.shorts, (v) => typeof v === 'boolean') || !opt(d.live, (v) => typeof v === 'boolean')
+      || !opt(d.premiere, (v) => typeof v === 'boolean') || !opt(d.ad, (v) => typeof v === 'boolean') || !opt(d.muted, (v) => typeof v === 'boolean')
+      || !opt(d.url, (v) => isStr(v, 300) && v[0] === '/') || !opt(d.title, (v) => typeof v === 'string') || !opt(d.author, (v) => typeof v === 'string')
+      || !opt(d.playlist, (v) => isStr(v, 100)) || !opt(d.quality, (v) => isStr(v, 40))
+      || !opt(d.index, isNum) || !opt(d.rate, isNum) || !opt(d.volume, isNum) || !opt(d.duration, isNum)
+      || !opt(d.qualities, (v) => Array.isArray(v) && v.length <= 30 && v.every((q) => isStr(q, 40)))) return null;
+    const canal = canalOk(d.canal);
+    if (canal === false) return null;
+    const o = { player: d.player, shorts: d.shorts, url: d.url, videoId: d.videoId, title: typeof d.title === 'string' ? d.title.slice(0, 400) : d.title, author: typeof d.author === 'string' ? d.author.slice(0, 300) : d.author, live: d.live, premiere: d.premiere, canal, ad: d.ad,
+      playlist: d.playlist, index: d.index, rate: d.rate, volume: d.volume, muted: d.muted, quality: d.quality, qualities: d.qualities, duration: d.duration };
+    for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
+    return o;
+  }
+  const FORMA = {
+    video: infoOk,
+    ad: (d) => (d && typeof d === 'object' && typeof d.ad === 'boolean' && vidOk(d.videoId) ? { ad: d.ad, videoId: d.videoId } : null),
+    qual: (d) => (d && typeof d === 'object' && typeof d.q === 'string' && /^[\w-]{1,40}$/.test(d.q) ? { q: d.q } : null),
+    vol: (d) => (d === null ? null : d && typeof d === 'object' && opt(d.volume, isNum) && opt(d.muted, (v) => typeof v === 'boolean') ? { volume: d.volume, muted: d.muted } : undefined),
+    inscritos: (d) => {
+      if (!d || typeof d !== 'object' || typeof d.ok !== 'boolean') return null;
+      const o = { ok: d.ok };
+      if (d.motivo !== undefined) { if (!isStr(d.motivo, 40)) return null; o.motivo = d.motivo; }
+      if (d.detalhe !== undefined) { if (!isStr(d.detalhe, 100)) return null; o.detalhe = d.detalhe; }
+      if (d.paginas !== undefined) { if (!isNum(d.paginas)) return null; o.paginas = d.paginas; }
+      if (d.ids !== undefined) { if (!Array.isArray(d.ids)) return null; d.ids = d.ids.slice(0, 5000); if (!d.ids.every((x) => typeof x === 'string' && /^UC[\w-]{22}$/.test(x))) return null; o.ids = d.ids; }
+      if (d.handles !== undefined) { if (!Array.isArray(d.handles)) return null; d.handles = d.handles.slice(0, 5000); if (!d.handles.every((x) => isStr(x, 120))) return null; o.handles = d.handles; }
+      return o;
+    },
+  };
+  const guardaChave = (k) => { if (typeof k === 'string' && /^[0-9a-f]{24}$/.test(k) && !chaves.includes(k) && chaves.length < 6) { chaves.push(k); } };
+  const reResId = /^s\d{1,9}\.[a-z0-9]{1,8}$/;
   const onEvt = (e) => {
     if (dead) return;
-    let m; try { m = JSON.parse(e.detail); } catch (_) { return; }
-    if (!m) return;
-    if (m.type === 'res') { const f = pend.get(m.id); if (f) { pend.delete(m.id); f(m.data); } return; }
-    if (m.type === 'main-ready') { mainOk = true; return; }
-    if (m.type === 'video') { mainOk = true; mainInfo = m.data; setVideo(m.data, 'main'); return; }
-    if (m.type === 'ad') { page.ad = !!(m.data && m.data.ad); emit('ad', page.ad); }
-    if (m.type === 'qual' || m.type === 'vol' || m.type === 'inscritos') emit(m.type, m.data);
+    let m;
+    try {
+      if (!e || typeof e.detail !== 'string' || e.detail.length > MAX_EVT) return;
+      m = JSON.parse(e.detail);
+    } catch (_) { return; }
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.type !== 'string') return;
+    if (m.type === 'res') {
+      if (typeof m.id !== 'string' || !reResId.test(m.id)) return;
+      const f = pend.get(m.id);
+      if (f) { pend.delete(m.id); f(m.data); }
+      return;
+    }
+    // só guarda a chave enquanto ainda não há ponte: na reinjeção o main-ready da instância NOVA chega à instância velha (mainOk já true) e não pode entrar na lista dela, senão o stop() da velha desligaria a nova
+    if (m.type === 'main-ready') { if (!mainOk) guardaChave(m.data && m.data.k); mainOk = true; return; }
+    const forma = Object.prototype.hasOwnProperty.call(FORMA, m.type) ? FORMA[m.type] : null;
+    if (!forma) return; // tipo desconhecido
+    const d = forma(m.data);
+    if (d === undefined || (d === null && m.type !== 'vol')) return; // fora do formato
+    if (m.type === 'video') { mainOk = true; mainInfo = d; setVideo(d, 'main'); return; }
+    if (m.type === 'ad') { page.ad = d.ad; emit('ad', page.ad); return; }
+    emit(m.type, d);
   };
   document.addEventListener('sintonia:e', onEvt);
 
@@ -84,7 +153,7 @@
     const mudou = k !== page.kind || location.pathname !== page.url;
     page.kind = k; page.url = location.pathname;
     emit('nav', { kind: k, mudou });
-    if (mainOk) bridge('info').then((d) => { if (d) { mainInfo = d; if (d.player) setVideo(d, 'nav'); } });
+    if (mainOk) bridge('info').then((d) => { d = infoOk(d); if (d) { mainInfo = d; if (d.player) setVideo(d, 'nav'); } });
   }
   document.addEventListener('yt-navigate-finish', onNav);
   addEventListener('popstate', onNav);
@@ -166,7 +235,7 @@
     }
   };
   ext.storage.onChanged.addListener(onStore);
-  const onMsg = (m) => { if (alive() && m && typeof m.type === 'string' && m.type.startsWith('sintonia:')) emit('msg', m); };
+  const onMsg = (m, sender) => { let meu = false; try { meu = !!sender && sender.id === ext.runtime.id; } catch (_) {} if (meu && alive() && m && typeof m.type === 'string' && m.type.startsWith('sintonia:')) emit('msg', m); };
   ext.runtime.onMessage.addListener(onMsg);
 
   function stop() {
@@ -175,6 +244,8 @@
     emit('stop');
     for (const f of stops) { try { f(); } catch (_) {} }
     clearInterval(tPlanoB);
+    // desliga a ponte MAIN desta instância (só ela, com o segredo que recebeu); a que vem depois já tem a sua
+    for (const k of chaves) { try { document.dispatchEvent(new CustomEvent('sintonia:c', { detail: JSON.stringify({ id: 'x', op: 'parar', args: [k] }) })); } catch (_) {} }
     document.removeEventListener('sintonia-takeover', onTakeover);
     document.removeEventListener('sintonia:e', onEvt);
     document.removeEventListener('yt-navigate-finish', onNav);
@@ -185,7 +256,7 @@
   const SINT = globalThis.SINT = {
     ext, I, C, DEF, K, SYNC, VERSION, S, page, perfil,
     get lang() { return lang; }, L: () => I.T[lang] || I.T.en, setLang, setSetting,
-    on, emit, onStop, log, bridge, alive, ativo, urgente, get upd() { return upd; }, get mainOk() { return mainOk; }, get dead() { return dead; },
+    parar: stop, on, emit, onStop, log, bridge, alive, ativo, urgente, get upd() { return upd; }, get mainOk() { return mainOk; }, get dead() { return dead; },
     ready: null,
   };
 
@@ -196,7 +267,7 @@
     if (dead) return;
     // a ponte MAIN pode já estar de pé (página aberta antes): pergunta
     const pong = await bridge('ping');
-    if (pong && pong.ok) { mainOk = true; const d = await bridge('info'); if (d) { mainInfo = d; if (d.player) setVideo(d, 'main'); } }
+    if (pong && pong.ok) { mainOk = true; const d = infoOk(await bridge('info')); if (d) { mainInfo = d; if (d.player) setVideo(d, 'main'); } }
     tPlanoB = setInterval(planoB, 1000);
     planoB();
     emit('ready');

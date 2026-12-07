@@ -16,8 +16,8 @@ O vídeo de teste é `media/ep.webm` (100 s, WebM, porque o Chromium do Playwrig
 ## Rodar
 Regressão inteira (em paralelo, resume no fim):
 ```
-node sintaxe-teste.mjs && node i18n-teste.mjs && node datas-teste.mjs
-bash rodar.sh e2e-base e2e-emdia e2e-fila e2e-inscritos e2e-player e2e-like e2e-audio e2e-sb e2e-player2 e2e-imagem recarga-e2e
+node sintaxe-teste.mjs && node i18n-teste.mjs && node datas-teste.mjs && node mensagens-teste.mjs
+bash rodar.sh e2e-base e2e-emdia e2e-fila e2e-inscritos e2e-player e2e-like e2e-audio e2e-sb e2e-player2 e2e-imagem recarga-e2e e2e-sw e2e-eventos
 bash rodar.sh ao-vivo
 ```
 | Teste | Fase | O que cobre |
@@ -36,6 +36,9 @@ bash rodar.sh ao-vivo
 | `e2e-sb.mjs` | 5 | SponsorBlock por prefixo, pular, Desfazer, marcas, por canal, oficial ativo |
 | `e2e-player2.mjs` | 6 | loop A–B, mini player, pop-up, playlist ao contrário, aba de fundo |
 | `e2e-imagem.mjs` | 7 | filtros, temas, foto do quadro, codec |
+| `e2e-sw.mjs` | todas | mata o service worker no meio de foto, atualização, SponsorBlock e avisos; dados e fluxo seguinte continuam funcionando |
+| `mensagens-teste.mjs` | todas | v1.2.2: as mensagens de outra extensão são ignoradas (código real num `vm`) |
+| `e2e-eventos.mjs` | todas | v1.2.3: scripts da página não desligam a Sintonia; eventos forjados fora do formato são ignorados |
 | `ao-vivo.mjs` | 0–7 | youtube.com real, perfil novo, sem login |
 | `desempenho.mjs com|sem 10` | 8 | CPU e memória da aba em 10 min de vídeo real |
 

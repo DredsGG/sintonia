@@ -29,12 +29,13 @@ jobs:
           node sintaxe-teste.mjs
           node i18n-teste.mjs
           node datas-teste.mjs
+          node mensagens-teste.mjs
 
       - name: E2E
         run: |
           cd tests
           rc=0
-          for t in e2e-base e2e-emdia e2e-fila e2e-inscritos e2e-player e2e-like e2e-menu e2e-opcoes e2e-audio e2e-sb e2e-player2 recarga-e2e; do
+          for t in e2e-base e2e-emdia e2e-fila e2e-inscritos e2e-player e2e-like e2e-menu e2e-opcoes e2e-audio e2e-sb e2e-player2 recarga-e2e e2e-sw e2e-eventos; do
             echo "::group::$t"; node "$t.mjs" || { echo "::error::$t failed"; rc=1; }; echo "::endgroup::"
           done
           exit $rc

@@ -108,6 +108,7 @@ async function sbSegmentos(videoId, maxIdade) {
 }
 
 ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!sender || sender.id !== ext.runtime.id) return; // só a própria extensão fala com o fundo: de outra origem, sem resposta e sem efeito
   if (!msg) return;
   if (msg.type === 'sintonia:foto') { // screenshot do quadro (fase 7): PNG com o nome do vídeo e o tempo
     const ok = typeof msg.url === 'string' && msg.url.startsWith('data:image/png;base64,');

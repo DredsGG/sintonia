@@ -3,12 +3,13 @@
 import './env.mjs';
 import { chromium } from 'playwright';
 import path from 'path'; import os from 'os'; import fs from 'fs';
-import { EXT } from './lib.mjs';
+import { EXT, temp, rastrear } from './lib.mjs';
 const modo = process.argv[2] || 'com', MIN = +(process.argv[3] || 10);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sint-prof-perf-'));
-const args = ['--autoplay-policy=no-user-gesture-required'].concat(modo === 'com' ? [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] : []);
+const dir = temp('sint-prof-perf-');
+const args = ['--autoplay-policy=no-user-gesture-required', '--mute-audio'].concat(modo === 'com' ? [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] : []);
 const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 }, locale: 'pt-BR', args });
+rastrear(ctx);
 ctx.setDefaultTimeout(60000);
 if (modo === 'com') {
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');

@@ -27,12 +27,27 @@ export function fim() {
 }
 export const until = async (fn, ms = 15000, step = 150) => { const end = Date.now() + ms; while (Date.now() < end) { let v; try { v = await fn(); } catch (_) { v = null; } if (v) return v; await wait(step); } return null; };
 
-export async function abrir({ locale = 'pt-BR', ext = EXT, headless = true, autoplay = true } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sint-prof-'));
+// REGRA 13: todo diretório temporário dos testes é apagado ao sair, mesmo com falha ou exceção.
+const temporarios = new Set();
+const contextos = new Set();
+// guarda o contexto para ser fechado se o teste cair antes do ctx.close() (no Windows o Chromium vivo trava a pasta)
+export function rastrear(ctx) { contextos.add(ctx); ctx.on('close', () => contextos.delete(ctx)); return ctx; }
+async function fecharTodos() { await Promise.all([...contextos].map((c) => c.close().catch(() => {}))); }
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, async (e) => { console.error(e); await fecharTodos(); limpar(); process.exit(1); });
+export function temp(prefixo) { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefixo)); temporarios.add(d); return d; }
+export function limpar() { for (const d of temporarios) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 3 }); } catch (_) {} } temporarios.clear(); }
+process.on('exit', limpar);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await fecharTodos(); limpar(); process.exit(1); });
+// fecha o contexto e apaga o perfil
+export async function fechar(o) { try { await (o.ctx || o).close(); } catch (_) {} if (o.dir) { try { fs.rmSync(o.dir, { recursive: true, force: true, maxRetries: 3 }); } catch (_) {} temporarios.delete(o.dir); } }
+
+export async function abrir({ locale = 'pt-BR', ext = EXT, headless = true, autoplay = true, dir: dirPronto } = {}) {
+  const dir = dirPronto || temp('sint-prof-'); // dir: reabrir o MESMO perfil (teste de rollback); quem passa cria com temp()
   const ctx = await chromium.launchPersistentContext(dir, {
     channel: 'chromium', headless, viewport: { width: 1280, height: 860 }, locale, deviceScaleFactor: 1,
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`].concat(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : []),
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--mute-audio'].concat(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : []),
   });
+  rastrear(ctx);
   ctx.setDefaultTimeout(60000);
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const extId = sw.url().split('/')[2];

@@ -1,15 +1,15 @@
 // Regra 7a: versão nova gravada na pasta (manifest por último) → a Sintonia percebe em até ~1 min e manda recarregar.
-// Roda numa CÓPIA da pasta instalada (não mexe na de verdade).
+// Roda numa CÓPIA da pasta extension (não mexe na de verdade).
 // ⚠️ Limite do ambiente (observado em 2026-11-11): no Chromium do Playwright, chrome.runtime.reload() DESCARREGA a extensão
 // carregada por --load-extension (as páginas dela passam a dar ERR_BLOCKED_BY_CLIENT). Por isso este teste confere a detecção
 // e a ordem de recarga (st.disco) e, separado, a reinjeção nas abas abertas; a recarga em si se confere no Chrome do André.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { abrir, esperarGuia, check, fim, until, estado, EXT } from './lib.mjs';
+import { temp, abrir, esperarGuia, check, fim, until, estado, EXT } from './lib.mjs';
 import { rotas } from './mock.mjs';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sint-copia-'));
+const tmp = temp('sint-copia-');
 fs.cpSync(EXT, tmp, { recursive: true });
 const { ctx, sw } = await abrir({ ext: tmp });
 await esperarGuia(ctx);

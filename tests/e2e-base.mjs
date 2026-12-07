@@ -164,12 +164,31 @@ check('volta ao normal sem Release (404 de novo)', !(await estado(p)).card);
 await sw.evaluate(() => chrome.storage.sync.set({ on: false }));
 check('chave geral desligada: selo OFF', (await until(() => sw.evaluate(() => chrome.action.getBadgeText({})).then((b) => b === 'OFF' && b))) === 'OFF');
 await sw.evaluate(() => chrome.storage.sync.set({ on: true }));
+// espera o botão do player ter caixa antes de mandar a mensagem do ícone. Até a v1.2.1 ele só voltava num ciclo de ~0,5 s depois de `on: true`; desde a v1.2.2 volta no evento de ajustes, e a espera continua para esta checagem não depender disso (o trecho abaixo, de 10 ciclos, é que cobre o clique sem esperar)
+await until(() => p.evaluate(() => { const b = document.getElementById('sintonia-btn'); return !!(b && b.getClientRects().length); }), 8000, 50);
 
 // ícone da extensão: abre o painel na aba do YouTube (mesma mensagem que o onClicked manda)
 await p.keyboard.press('Escape');
 await sw.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'https://www.youtube.com/*', active: true }); await chrome.tabs.sendMessage(t.id, { type: 'sintonia:painel' }); });
 check('ícone da extensão abre o painel (no player)', (await until(async () => (await estado(p)).painel)) === 'player');
 await p.keyboard.press('Escape');
+
+// v1.2.2: o ícone (com icone:true, como o onClicked do fundo) LOGO depois de religar a chave geral, SEM esperar o botão: sempre no player.
+// Antes da correção o botão só voltava no ciclo de ~0,5 s e a mensagem abria o painel solto na página ('page').
+{
+  const abertos = []; // o ícone só abre o painel quando o botão flutuante não está à vista (ui.js: `m.icone && f && !f.hidden` ignora): por isso o flutuante fica desligado aqui
+  await sw.evaluate(() => chrome.storage.sync.set({ botaoFlutuante: false }));
+  await until(() => p.evaluate(() => { const h = document.querySelector('sintonia-ui'), f = h && h.shadowRoot && h.shadowRoot.querySelector('.fab'); return !!f && f.hidden; }), 5000, 50); // o flutuante some no ciclo de 1 s
+  for (let i = 0; i < 10; i++) {
+    await sw.evaluate(() => chrome.storage.sync.set({ on: false }));
+    await until(() => p.evaluate(() => !document.getElementById('sintonia-btn')), 5000, 30); // espera o botão sair: é aí que o clique caía
+    await sw.evaluate(async () => { await chrome.storage.sync.set({ on: true }); const [t] = await chrome.tabs.query({ url: 'https://www.youtube.com/*', active: true }); await chrome.tabs.sendMessage(t.id, { type: 'sintonia:painel', icone: true }); });
+    abertos.push(await until(async () => (await estado(p)).painel, 3000, 30));
+    await p.keyboard.press('Escape'); await until(async () => !(await estado(p)).painel, 3000, 30);
+  }
+  await sw.evaluate(() => chrome.storage.sync.set({ botaoFlutuante: true })); await wait(300);
+  check('ícone (icone:true) logo depois de religar a chave geral, sem esperar o botão: 10 ciclos, sempre no player', abertos.every((x) => x === 'player'), abertos);
+}
 
 // tela cheia: botão continua e o painel abre dentro do player
 await p.evaluate(() => document.getElementById('movie_player').requestFullscreen());

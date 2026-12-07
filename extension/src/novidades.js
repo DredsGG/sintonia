@@ -2,6 +2,13 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.SINT_NOVIDADES = {
   pt: {
+    '1.2.3': [
+      'A página do YouTube não desliga mais o núcleo da Sintonia com um evento ou variável pública.',
+    ],
+    '1.2.2': [
+      'O ícone da Sintonia abre o painel no player mesmo logo depois de religar a extensão.',
+      'Mensagens internas mais protegidas.',
+    ],
     '1.2.1': [
       'O selo Inscrito agora aparece com a palavra (✓ Inscrito, em verde); ligue em Ajustes → Canais em que você é inscrito. O painel mostra "Carregando suas inscrições…" e quantos canais foram lidos, ou o motivo se não der.',
     ],
@@ -84,6 +91,13 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   en: {
+    '1.2.3': [
+      'The YouTube page can no longer turn off the Sintonia core with a public event or variable.',
+    ],
+    '1.2.2': [
+      'The Sintonia icon opens the panel on the player even right after you turn the extension back on.',
+      'Internal messages are better protected.',
+    ],
     '1.2.1': [
       'The Subscribed badge now shows the word (a green ✓ Subscribed); turn it on in Settings → Channels you subscribe to. The menu shows "Reading your subscription list…" and how many channels were read, or the reason if it fails.',
     ],
@@ -166,6 +180,13 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   es: {
+    '1.2.3': [
+      'La página de YouTube ya no apaga el núcleo de Sintonia con un evento o variable pública.',
+    ],
+    '1.2.2': [
+      'El icono de Sintonia abre el panel en el reproductor incluso justo después de volver a activar la extensión.',
+      'Mensajes internos mejor protegidos.',
+    ],
     '1.2.1': [
       'La insignia Suscrito ahora aparece con la palabra (✓ Suscrito, en verde); actívala en Ajustes → Canales a los que estás suscrito. El panel muestra "Leyendo tu lista de suscripciones…" y cuántos canales se leyeron, o el motivo si falla.',
     ],

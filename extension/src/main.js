@@ -33,7 +33,13 @@
       };
     }
   }
-  if (window.__sintMainStop) { try { window.__sintMainStop(); } catch (_) {} } // instância única: a nova (reinjetada) desliga a velha
+  // Instância única (v1.2.3): ANTES a nova chamava window.__sintMainStop() da velha, e qualquer script da página podia fazer o mesmo e derrubar a ponte.
+  // Agora nada fica no window: o desligamento é a op 'parar' com a chave desta instância, que o núcleo (mundo isolado) recebe no 'ping'/'main-ready'
+  // e devolve quando ELE troca de instância. Limite honesto: a chave trafega em eventos do DOM, que a página pode ler; isso tira o "um script
+  // qualquer chama uma função" mas não é isolamento (o mundo MAIN é o da página).
+  const chave = (() => { try { return [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); } catch (_) { return [...Array(24)].map(() => Math.floor(Math.random() * 16).toString(16)).join(''); } })();
+  // compatibilidade única com a 1.2.2 (ainda viva na aba logo após a atualização, e o núcleo dela não conhece 'parar'): a função legada só existe nela
+  try { const velha = window.__sintMainStop; if (typeof velha === 'function') velha(); } catch (_) {}
   let dead = false;
   const timers = [];
   const emit = (type, data, id) => document.dispatchEvent(new CustomEvent('sintonia:e', { detail: JSON.stringify({ type, data, id }) }));
@@ -147,7 +153,8 @@
 
   // operações que o content script pode pedir (cresce a cada fase)
   const OPS = {
-    ping: () => ({ ok: true }),
+    ping: () => { emit('main-ready', { at: Date.now(), k: chave }); return { ok: true, k: chave }; }, // reemite: cada instância MAIN viva entrega a sua chave
+    parar: (k) => { if (k !== chave) return { ok: false }; pararMain(); return { ok: true }; },
     info: () => info(),
     // fase 2: velocidade (a API só aceita 0,25–2: o resto vai direto no <video>), volume e qualidade
     setRate: (r) => {
@@ -318,7 +325,7 @@
   document.addEventListener('yt-navigate-finish', onNav);
   document.addEventListener('yt-page-data-updated', onNav);
 
-  window.__sintMainStop = () => {
+  function pararMain() {
     dead = true;
     if (ouvindo) { try { ouvindo.removeEventListener('onPlaybackQualityChange', onQual); ouvindo.removeEventListener('onVolumeChange', onVol); } catch (_) {} }
     timers.forEach(clearInterval);
@@ -326,6 +333,6 @@
     for (const ev of ['pointerdown', 'keydown']) document.removeEventListener(ev, onGesto, true);
     document.removeEventListener('yt-navigate-finish', onNav);
     document.removeEventListener('yt-page-data-updated', onNav);
-  };
-  emit('main-ready', { at: Date.now() });
+  }
+  emit('main-ready', { at: Date.now(), k: chave });
 })();

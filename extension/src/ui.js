@@ -546,11 +546,11 @@
     SINT.on('nav', () => { ensureBtn(); pintarBarra(); if (painelAberto) renderPanel(); }),
     SINT.on('video', () => { ensureBtn(); pintarBarra(); if (painelAberto) renderPanel(); }),
     SINT.on('perfis', () => { if (painelAberto) renderPanel(); }),
-    SINT.on('settings', () => { pintarBarra(); if (painelAberto) renderPanel(); }),
+    SINT.on('settings', () => { ensureBtn(); pintarBarra(); if (painelAberto) renderPanel(); }),
     SINT.on('lang', () => { if (painelAberto) renderPanel(); if (cards) cards.redraw(); }),
     SINT.on('update', () => { if (cards && cards.open === 'update' && SINT.upd.disponivel) cards.update(); else maybeUpdate(); if (painelAberto) renderPanel(); }),
     SINT.on('msg', (m) => {
-      if (m.type === 'sintonia:painel') { const f = root && root.querySelector('.fab'); if (m.icone && f && !f.hidden) return; togglePanel('auto'); }
+      if (m.type === 'sintonia:painel') { ensureBtn(); const f = root && root.querySelector('.fab'); if (m.icone && f && !f.hidden) return; togglePanel('auto'); }
       if (m.type === 'sintonia:tutorial') { ready = true; ui(); cards.tutorial(); }
       if (m.type === 'sintonia:news') { ui(); cards.news(''); }
     }),
