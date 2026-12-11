@@ -56,12 +56,12 @@ check('1º acaba sozinho e passa para o 2º (barra 2/2)', !!(await until(async (
 check('o que acabou conta como concluído', ((await marcas())[q[0]] || {}).s === 'v');
 await quaseFim(1.2);
 const av = await until(aviso, 8000);
+const t0 = Date.now(); // a contagem de 5 s do produto começa com o aviso; a âncora fica aqui, antes da captura de tela e das checagens
 check('último acabou: aviso "Fila concluída ✓" com resumo "2 vistos · 0 pulados"', av && av.txt.includes('Fila concluída ✓') && av.txt.includes('2 vistos · 0 pulados') && /Voltando para a Em Dia em \d s/.test(av.txt) && av.txt.includes('Ficar aqui'), av);
 check('aviso no meio da tela', av && Math.abs(av.box.cx - av.box.vw / 2) < 40 && Math.abs(av.box.cy - av.box.vh / 2) < 60, av && av.box);
 await p.screenshot({ path: path.join(SHOT, 'fila-fim.png') });
 check('a fila é encerrada e limpa na hora', (await fila()) === null);
 check('a barra da fila sumiu', !(await barra()));
-const t0 = Date.now();
 const chegou = await until(noSubs, 12000, 200);
 check('depois de ~5 s volta para as Inscrições', !!chegou && Date.now() - t0 > 3500, Date.now() - t0);
 check('navegação interna (sem recarregar a página)', await p.evaluate(() => window.__semRecarga === 1));

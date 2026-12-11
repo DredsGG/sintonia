@@ -8,7 +8,7 @@
 Speed, quality, volume and more, saved per channel, plus **Em Dia**: a queue for your Subscriptions page. Free, no account, no server.
 
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.2.3-3ea6ff)
+![Version](https://img.shields.io/badge/version-1.2.4-3ea6ff)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Works on:** Chrome · Edge · Brave · Opera GX (desktop, youtube.com)

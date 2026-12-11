@@ -19,4 +19,11 @@ for (const l of ['pt', 'en', 'es']) check(`novidades da v${v} em ${l}`, N[l] && 
 const def = fs.readFileSync(path.join(EXT, 'src', 'defaults.js'), 'utf8');
 const ks = [...def.matchAll(/\{ k: '(\w+)'/g)].map((m) => m[1]);
 for (const k of ks) check(`ajuste "${k}" tem título nos três idiomas`, ['pt', 'en', 'es'].every((l) => T[l]['set.' + k]));
+// categorias do SponsorBlock: o rótulo existe nos três idiomas para cada categoria de sb.js (CATS) e de sw.js (SB_CATS), incluindo "hook" (v1.2.4)
+const lista = (arq, nome) => [...fs.readFileSync(path.join(EXT, 'src', arq), 'utf8').match(new RegExp('const ' + nome + ' = \\[([^\\]]*)\\]'))[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+const cats = lista('sb.js', 'CATS'), catsSw = lista('sw.js', 'SB_CATS');
+const catsOp = [...fs.readFileSync(path.join(EXT, 'options', 'extras.js'), 'utf8').match(/const SBC = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+check('a página de opções (extras.js, SBC) lista as mesmas categorias, com "hook"', JSON.stringify(cats) === JSON.stringify(catsOp), { cats, catsOp });
+check('sb.js (CATS) e sw.js (SB_CATS) têm as mesmas categorias, com "hook"', JSON.stringify(cats) === JSON.stringify(catsSw) && cats.includes('hook'), { cats, catsSw });
+for (const l of ['pt', 'en', 'es']) check(`rótulo de cada categoria do SponsorBlock em ${l} (inclui "hook")`, cats.every((c) => typeof T[l].sbCat[c] === 'string' && T[l].sbCat[c].length > 0), cats.filter((c) => !T[l].sbCat[c]));
 fim();

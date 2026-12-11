@@ -25,7 +25,9 @@ export function fim() {
   console.log(`\n${total - falhas}/${total} checagens · ${falhas ? 'FALHOU' : 'TUDO PASSOU'}`);
   process.exitCode = falhas ? 1 : 0;
 }
-export const until = async (fn, ms = 15000, step = 150) => { const end = Date.now() + ms; while (Date.now() < end) { let v; try { v = await fn(); } catch (_) { v = null; } if (v) return v; await wait(step); } return null; };
+// SINT_PRAZO_X: multiplicador único dos PRAZOS de espera (padrão 1). Só o tempo máximo que o teste espera; nenhuma asserção muda. PC mais lento: ci/pc.ps1 define.
+const PRAZO_X = Math.max(1, Number(process.env.SINT_PRAZO_X) || 1);
+export const until = async (fn, ms = 15000, step = 150) => { const end = Date.now() + ms * PRAZO_X; while (Date.now() < end) { let v; try { v = await fn(); } catch (_) { v = null; } if (v) return v; await wait(step); } return null; };
 
 // REGRA 13: todo diretório temporário dos testes é apagado ao sair, mesmo com falha ou exceção.
 const temporarios = new Set();

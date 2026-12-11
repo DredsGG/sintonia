@@ -10,8 +10,8 @@
   const { ext, C } = SINT;
   const { esc } = C;
   const S = SINT.S, L = () => SINT.L();
-  const CATS = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'];
-  const COR = { sponsor: '#00b37a', selfpromo: '#e8b100', interaction: '#c44dff', intro: '#00b0ff', outro: '#2f6fff', preview: '#3fa9a9', filler: '#7b5cff', music_offtopic: '#ff8a00' };
+  const CATS = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic', 'hook'];
+  const COR = { sponsor: '#00b37a', selfpromo: '#e8b100', interaction: '#c44dff', intro: '#00b0ff', outro: '#2f6fff', preview: '#3fa9a9', filler: '#7b5cff', music_offtopic: '#ff8a00', hook: '#395699' };
   const canalId = () => (SINT.page.canal && SINT.page.canal.id) || null;
   const video = () => document.querySelector('#movie_player video');
   const emAnuncio = () => { const p = document.getElementById('movie_player'); return !!(p && p.classList.contains('ad-showing')); };

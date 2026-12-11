@@ -79,7 +79,7 @@ function abrirGuia(ancora) {
 // segmentos de todos os vídeos com esse prefixo (~100, medido em 2026-11-11); o filtro pelo videoId é feito aqui. O ID nunca sai.
 // Cache local por vídeo (st.sb.cache): 6 h com segmentos, 10 min sem (vídeo novo costuma ganhar marcação nas primeiras horas);
 // quem está assistindo pede de novo com maxIdade (a cada 5 min de vídeo tocando). No máximo 200 vídeos.
-const SB_CATS = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'];
+const SB_CATS = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic', 'hook'];
 const SB_KEY = 'st.sb.cache';
 async function sbSegmentos(videoId, maxIdade) {
   if (!/^[\w-]{11}$/.test(videoId || '')) return { segs: [], erro: 'id' };

@@ -105,6 +105,33 @@ check('SponsorBlock oficial: o aviso não repete', !/oficial/.test((await estado
 await abrirV('AAAAAAAAAA1'.replace('1', '9')); await wait(1500);
 check('vídeo sem trechos (404): nada acontece, sem erro', (await marcas()).length === 0 && erros.length === 0);
 await setSync({ sb: false });
+// categoria "hook" (Gancho/Saudações, v1.2.4): desligada de fábrica; perfil salvo de antes continua sem ela; ligar em Ajustes pula e marca com a cor oficial (#395699)
+st.sb.HOOKVIDEO01 = [seg('hook', 10, 15, 'u-hk-1'), seg('sponsor', 40, 50, 'u-sp-h')];
+const corHook = () => p.evaluate(() => { const d = document.querySelector('#sintonia-sb-marcas > div[data-c="hook"]'); return d ? getComputedStyle(d).backgroundColor : null; });
+await sw.evaluate(() => chrome.storage.sync.remove('sbCats'));
+await setSync({ sb: true });
+const nH0 = st.sbPedidos.length;
+await abrirV('HOOKVIDEO01');
+await until(() => st.sbPedidos.length > nH0);
+check('hook: o pedido à API inclui a categoria hook', st.sbPedidos.slice(nH0).some((u) => decodeURIComponent(u).includes('"hook"')), st.sbPedidos.slice(nH0));
+mk = await until(async () => { const m = await marcas(); return m.length ? m : null; });
+check('hook desligado (padrão): só a marca do patrocínio, nenhuma de hook', !!mk && mk.length === 1 && mk[0].c === 'sponsor', mk);
+await ir(9.5); await wait(2500);
+check('hook desligado (padrão): o trecho 10–15 s toca normal, não pula', (await t()) > 10 && (await t()) < 15, await t());
+await setSync({ sbCats: ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'] }); // perfil salvo antes da 1.2.4
+await abrirV('HOOKVIDEO01'); await wait(1200);
+check('perfil salvo de antes (sem hook): continua sem marca de hook', (await marcas()).every((m) => m.c !== 'hook'), await marcas());
+await ir(9.5); await wait(2500);
+check('perfil salvo de antes: o trecho 10–15 s toca normal', (await t()) > 10 && (await t()) < 15, await t());
+await p.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 5; v.pause(); }); // parado antes do trecho: o pulo só pode vir depois de ligar
+await p.click('#sintonia-btn'); await until(async () => (await estado(p)).painel);
+check('painel lista "Gancho/Saudações", desmarcado', await p.evaluate(() => { const b = document.querySelector('#movie_player sintonia-player').shadowRoot.querySelector('[data-sbc="hook"]'); return !!b && /Gancho\/Saudações/.test(b.textContent) && b.getAttribute('aria-pressed') === 'false'; }));
+await clicar(p, PH, '[data-sbc="hook"]'); await wait(600); await p.keyboard.press('Escape');
+const mh = await until(async () => { const m = await marcas(); return m.some((x) => x.c === 'hook') ? m : null; });
+check('hook ligado em Ajustes: marca em 10% (5% de largura) com a cor #395699', !!mh && mh.some((x) => x.c === 'hook' && Math.abs(pct(x.left) - 10) < 0.1 && Math.abs(pct(x.w) - 5) < 0.1) && (await corHook()) === 'rgb(57, 86, 153)', { mh, cor: await corHook() });
+await ir(9.5);
+check('hook ligado: o trecho é pulado (10 → 15 s, em menos de 3 s; tocando normal levaria 5,5 s)', !!(await until(async () => { const x = await t(); return x >= 15 ? x : null; }, 3000)), await t());
+await setSync({ sb: false });
 // vídeo lançado agora, ainda sem marcação (relato do André, 2026-11-11): o painel diz e a Sintonia consulta de novo enquanto toca
 await setSync({ sb: true, sbCats: ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'] });
 await p.goto('https://www.youtube.com/watch?v=NOVOVIDEO01'); await p.evaluate(() => { document.documentElement.dataset.sintTesteSb = '4000'; });

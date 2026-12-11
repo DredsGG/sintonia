@@ -88,7 +88,7 @@
     },
   };
   // ───────────── SponsorBlock: categorias de todos os canais ─────────────
-  const SBC = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic'];
+  const SBC = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic', 'hook'];
   extra.sbCats = {
     html(T, S) {
       const on = Array.isArray(S.sbCats) ? S.sbCats : [];

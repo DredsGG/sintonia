@@ -2,6 +2,9 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.SINT_NOVIDADES = {
   pt: {
+    '1.2.4': [
+      'SponsorBlock: nova categoria opcional para ganchos e saudações do começo do vídeo, desligada de fábrica (Ajustes → Pular partes).',
+    ],
     '1.2.3': [
       'A página do YouTube não desliga mais o núcleo da Sintonia com um evento ou variável pública.',
     ],
@@ -91,6 +94,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   en: {
+    '1.2.4': [
+      'SponsorBlock: new optional category for hooks and greetings at the start of the video, off by default (Settings → Skip segments).',
+    ],
     '1.2.3': [
       'The YouTube page can no longer turn off the Sintonia core with a public event or variable.',
     ],
@@ -180,6 +186,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   es: {
+    '1.2.4': [
+      'SponsorBlock: nueva categoría opcional para ganchos y saludos del inicio del video, desactivada de fábrica (Ajustes → Saltar partes).',
+    ],
     '1.2.3': [
       'La página de YouTube ya no apaga el núcleo de Sintonia con un evento o variable pública.',
     ],
