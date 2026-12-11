@@ -1,7 +1,8 @@
 name: Release
 
 # Publish a GitHub Release whose tag is vX.Y.Z (same as "version" in extension/manifest.json).
-# This job attaches sintonia-vX.Y.Z.zip (Chrome, Edge, Brave, Opera GX: manifest.json at the root).
+# This job makes sure the release has sintonia-vX.Y.Z.zip (Chrome, Edge, Brave, Opera GX: manifest.json
+# at the root) and SHA256SUMS.txt. If the zip is already attached, it is kept as is and only hashed.
 # A release whose title contains "URGENTE" is treated by the extension as urgent: the notice has no close button
 # and Sintonia pauses until the person updates.
 on:
@@ -11,16 +12,22 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
 jobs:
   package:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
     env:
       TAG: ${{ github.event.release.tag_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
 
       - name: Check that the tag matches manifest.json
         run: |
@@ -29,16 +36,32 @@ jobs:
             echo "::error::Tag $TAG does not match manifest version $MANIFEST"; exit 1
           fi
 
-      - name: Build zip
-        run: cd extension && zip -r "../sintonia-$TAG.zip" . -x '.*'
+      - name: Get or build the zip
+        run: |
+          ZIP="sintonia-$TAG.zip"
+          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx "$ZIP"; then
+            echo "Zip already attached: keeping it, only hashing."
+            gh release download "$TAG" --pattern "$ZIP" --dir .
+          else
+            (cd extension && find . -type f ! -name '.*' | LC_ALL=C sort | zip -X -q "../$ZIP" -@)
+            gh release upload "$TAG" "$ZIP"
+          fi
+          sha256sum "$ZIP" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
-      - name: Attach zip and install notes
+      - name: Attach SHA256SUMS.txt and install notes
         env:
           NOTES: |
             ### Install
             **Chrome, Edge, Brave, Opera GX:** download **sintonia-${{ github.event.release.tag_name }}.zip**, unzip it to a folder you'll keep, open the extensions page (`chrome://extensions`, `edge://extensions`, `brave://extensions` or `opera://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the folder. To update later, unzip the new version over the same folder: the extension reloads itself within a minute.
+
+            **Check the download (optional):** put `SHA256SUMS.txt` next to the zip and run `sha256sum -c SHA256SUMS.txt` (Linux/macOS) or `Get-FileHash sintonia-${{ github.event.release.tag_name }}.zip` (Windows PowerShell) and compare with the file.
         run: |
-          gh release upload "$TAG" "sintonia-$TAG.zip" --clobber
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
           gh release view "$TAG" --json body -q .body > old.md
-          { printf '%s\n\n' "$NOTES"; cat old.md; } > notes.md
-          gh release edit "$TAG" --notes-file notes.md
+          if grep -q '^### Install' old.md; then
+            echo "Install notes already there."
+          else
+            { printf '%s\n\n' "$NOTES"; cat old.md; } > notes.md
+            gh release edit "$TAG" --notes-file notes.md
+          fi
