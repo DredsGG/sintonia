@@ -92,7 +92,7 @@
     if (!S.sbMarcas || !segs.length || !bar || !dur || !ligado()) { if (m) m.remove(); return; }
     if (!m) { m = document.createElement('div'); m.id = 'sintonia-sb-marcas'; m.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:40'; }
     if (m.parentElement !== bar) bar.appendChild(m);
-    m.innerHTML = segs.map((x) => `<div title="${esc(L().sbCat[x.c])}" data-c="${x.c}" style="position:absolute;top:0;bottom:0;left:${(x.s / dur) * 100}%;width:${Math.max(0.3, ((x.e - x.s) / dur) * 100)}%;background:${COR[x.c]};opacity:.9"></div>`).join('');
+    m.innerHTML = segs.map((x) => `<div title="${esc(L().sbCat[x.c])}" data-c="${esc(x.c)}" style="position:absolute;top:0;bottom:0;left:${(+x.s / dur) * 100 || 0}%;width:${Math.max(0.3, ((+x.e - +x.s) / dur) * 100) || 0.3}%;background:${esc(COR[x.c] || '#888')};opacity:.9"></div>`).join('');
   }
   const offs = [
     SINT.on('video', () => { prender(); carregar(); }), SINT.on('nav', () => setTimeout(carregar, 300)),

@@ -2,6 +2,9 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.SINT_NOVIDADES = {
   pt: {
+    '1.2.6': [
+      'Mais proteção interna contra textos estranhos vindos de vídeos e de servidores; nada muda no uso.',
+    ],
     '1.2.4': [
       'SponsorBlock: nova categoria opcional para ganchos e saudações do começo do vídeo, desligada de fábrica (Ajustes → Pular partes).',
     ],
@@ -94,6 +97,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   en: {
+    '1.2.6': [
+      'Extra internal protection against odd text coming from videos and servers; nothing changes in use.',
+    ],
     '1.2.4': [
       'SponsorBlock: new optional category for hooks and greetings at the start of the video, off by default (Settings → Skip segments).',
     ],
@@ -186,6 +192,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   es: {
+    '1.2.6': [
+      'Más protección interna contra textos extraños de videos y servidores; nada cambia en el uso.',
+    ],
     '1.2.4': [
       'SponsorBlock: nueva categoría opcional para ganchos y saludos del inicio del video, desactivada de fábrica (Ajustes → Saltar partes).',
     ],

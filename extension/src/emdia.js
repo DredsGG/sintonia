@@ -257,13 +257,13 @@
     const url = it.shorts ? `/shorts/${it.id}` : `/watch?v=${it.id}`;
     const linha2 = [fmtViews(it), fmtIdade(it)].filter(Boolean).join(' • ');
     return `<div class="cd${mostra ? ' off' : ''}${marc ? ' marcado' : ''}" data-id="${esc(it.id)}">
-      <a class="th" href="${url}" tabindex="-1"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(it.id)}/mqdefault.jpg">
-        ${it.dur ? `<span class="du">${esc(it.dur)}</span>` : ''}${it.prog ? `<span class="pg"><i style="width:${Math.min(100, it.prog)}%"></i></span>` : ''}
+      <a class="th" href="${esc(url)}" tabindex="-1"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(it.id)}/mqdefault.jpg">
+        ${it.dur ? `<span class="du">${esc(it.dur)}</span>` : ''}${it.prog ? `<span class="pg"><i style="width:${Math.min(100, Math.max(0, +it.prog || 0))}%"></i></span>` : ''}
         ${p ? `<span class="selo">${esc(T.edPulado)}</span>` : c ? `<span class="selo">${esc(T.edVisto)}</span>` : ''}
         <span class="ck" aria-hidden="true">${marc ? ICO_CHECK : ''}</span></a>
       ${!p && !c ? `<div class="hov"><button type="button" data-skip="${esc(it.id)}" data-dica="${esc(T.edNaoQuero)}" aria-label="${esc(T.edNaoQuero)}">${ICO_EYE}</button></div>` : ''}
       <div class="info">${it.avatar ? `<img class="av" alt="" loading="lazy" src="${esc(it.avatar)}">` : '<span class="av"></span>'}
-        <div class="tx"><a class="tt" href="${url}" title="${esc(it.titulo)}">${esc(it.titulo)}</a>
+        <div class="tx"><a class="tt" href="${esc(url)}" title="${esc(it.titulo)}">${esc(it.titulo)}</a>
           <div class="mt">${it.canal ? `<span>${esc(it.canal)}</span>` : ''}<span>${esc(linha2)}</span></div>
           ${p ? `<button type="button" class="undo" data-undo="${esc(it.id)}">${esc(T.edDesfazer)}</button>` : ''}</div></div></div>`;
   }
