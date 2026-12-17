@@ -57,7 +57,12 @@
     if (ts.some((x) => RX.transmitido.test(x))) return 'live';
     return 'video';
   }
-  const api = { idade, tipo };
+  // Dia de calendário de agora menos `horas`, curto e no idioma da Sintonia (ex.: "9 de dez." em pt, "Dec 9" em en); a frase em volta é do i18n
+  function dataAte(horas, lang, agora) {
+    const d = new Date((agora == null ? Date.now() : agora) - Math.max(0, horas) * 3600000);
+    try { return new Intl.DateTimeFormat(lang || undefined, { day: 'numeric', month: 'short' }).format(d); } catch (_) { return d.toISOString().slice(0, 10); }
+  }
+  const api = { idade, tipo, dataAte };
   globalThis.SINT_DATAS = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })();

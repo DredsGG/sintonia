@@ -2,6 +2,9 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.SINT_NOVIDADES = {
   pt: {
+    '1.2.8': [
+      'Em Dia: a leitura da fila agora para pela data do período escolhido (7 dias traz todos os vídeos dos 7 dias, não só os primeiros). Se bater na trava de segurança, avisa até que data chegou.',
+    ],
     '1.2.7': [
       'O teatro automático espera o player ficar pronto e clica uma vez só, mesmo com o YouTube lento (antes podia abrir e fechar de novo).',
     ],
@@ -100,6 +103,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   en: {
+    '1.2.8': [
+      'Up to Date: the queue now stops reading at the date of the chosen period (7 days brings every video from the last 7 days, not just the first ones). If it hits the safety cap, it tells you back to which date it got.',
+    ],
     '1.2.7': [
       'Auto theater mode now waits for the player to be ready and clicks only once, even on a slow YouTube (before, it could open and close again).',
     ],
@@ -198,6 +204,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   es: {
+    '1.2.8': [
+      'Al día: la lectura de la cola ahora se detiene en la fecha del período elegido (7 días trae todos los videos de los últimos 7 días, no solo los primeros). Si llega al tope de seguridad, avisa hasta qué fecha llegó.',
+    ],
     '1.2.7': [
       'El modo cine automático espera a que el reproductor esté listo y hace un solo clic, incluso con YouTube lento (antes podía abrirse y cerrarse otra vez).',
     ],

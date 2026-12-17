@@ -1,7 +1,7 @@
 // Sintonia — Em Dia (fase 1): fila das Inscrições em /feed/subscriptions.
 // Um botão "Em Dia" muda a visão para os vídeos de Hoje (24 h), 3 dias ou 7 dias, em grade no visual do YouTube.
 // Fonte dos dados: o próprio DOM do feed (o YouTube já desenhou os cards); para ir além da 1ª página, a Sintonia rola a página
-// de baixo (coberta pela visão da Em Dia) e deixa o próprio YouTube buscar a continuação, até passar do período (teto de 300).
+// de baixo (coberta pela visão da Em Dia) e deixa o próprio YouTube buscar a continuação, até passar do período (a data manda; o teto é só trava de segurança).
 // "Não quero ver" é só uma marcação visual local (st.emdia): nunca usa o "Não tenho interesse" do YouTube, nada vai para a conta.
 (() => {
   'use strict';
@@ -11,7 +11,9 @@
   const { esc } = C;
   const L = () => SINT.L();
   const K_MARCAS = 'st.emdia', K_PER = 'st.emdia.periodo';
-  const TETO = 300, DIAS_MARCA = 30;
+  // TETO e TEMPO_MAX são só a trava de segurança (memória e tempo): quem manda é a data do período. 2000 itens cobrem 7 dias de quem segue muitos canais.
+  const POR_FATIA = 80, LIMIAR_FATIA = 200; // desenho em fatias (acima de 200 cards)
+  const TETO = 2000, TEMPO_MAX = 150000, SEM_NOVO = 3, DIAS_MARCA = 30;
   const PERIODOS = [24, 72, 168];
 
   // ───────────────────────── marcações locais (pulado / visto), apagadas depois de 30 dias ─────────────────────────
@@ -78,12 +80,16 @@
     const avatar = avImg && /^https:\/\/yt\d\.(ggpht|googleusercontent)\.com\//.test(avImg.src || '') ? avImg.src : '';
     return { id, shorts, titulo: titulo.trim(), canal, textos, selos, idade, tipo, prog, dur, naPrateleira, avatar };
   }
+  // durante a carga (carregar), cada volta relia o feed inteiro: O(n²) com milhares de itens. Itens já lidos por completo
+  // (com a data) ficam guardados só enquanto a carga dura; ao acabar a memória some e o desenho final lê tudo de novo.
+  let memoCarga = null;
   function lerFeed() {
     const r = raizFeed();
     if (!r) return null;
     const vistos = new Set(), itens = [];
     for (const el of r.querySelectorAll(SEL_ITEM)) {
-      const it = lerItem(el);
+      let it = memoCarga ? memoCarga.get(el) : undefined;
+      if (it === undefined) { it = lerItem(el); if (memoCarga && it && it.idade) memoCarga.set(el, it); }
       if (!it || vistos.has(it.id)) continue;
       vistos.add(it.id); itens.push(it);
       if (itens.length >= TETO) break;
@@ -93,25 +99,37 @@
   const ultimaIdade = (itens) => { let m = 0; for (const it of itens) if (!it.naPrateleira && it.idade && it.tipo !== 'agendado' && it.tipo !== 'estreia') m = Math.max(m, it.idade.min); return m; };
 
   // carrega mais itens rolando a página de baixo até passar do período (ou do teto, ou do fim do feed)
-  let carregando = false, lidos = 0, fimFeed = false;
+  // para quando o último item já passou do período (limiteH), quando o feed acaba, quando 3 voltas seguidas não trazem item novo,
+  // ou na trava de segurança (TETO itens ou TEMPO_MAX ms): só a trava deixa `cortado` preenchido, e a mensagem diz até que data chegou
+  const contarEls = () => { const r = raizFeed(); return r ? r.querySelectorAll(SEL_ITEM).length : 0; };
+  let carregando = false, lidos = 0, fimFeed = false, cortado = null, limite = 0, t0Carga = 0, alturaGrade = 0;
   async function carregar(limiteH) {
+    if (limite !== limiteH) t0Carga = Date.now(); // período novo: o prazo de tempo recomeça
+    limite = limiteH; // trocar de aba no meio da leitura vale: a volta em andamento passa a mirar o período novo
     if (carregando) return;
-    carregando = true; fimFeed = false;
+    carregando = true; fimFeed = false; cortado = null; memoCarga = new WeakMap();
+    t0Carga = Date.now();
+    let ultDesenho = 0;
     try {
-      for (let volta = 0; volta < 40 && ativa; volta++) {
+      for (let volta = 0, semNovo = 0; ativa; volta++) {
         const itens = lerFeed() || [];
-        lidos = itens.length; desenhar();
-        if (itens.length >= TETO || ultimaIdade(itens) >= limiteH) break;
-        const antes = itens.length;
+        lidos = itens.length;
+        // redesenhar a grade inteira a cada volta custa O(n) por volta; durante a carga só a cada 700 ms, e entre um desenho e outro só o texto de status
+        if (Date.now() - ultDesenho >= 700) { ultDesenho = Date.now(); desenhar(); }
+        else { const st = root && root.querySelector('.st'); if (st) st.textContent = L().edCarregando(lidos); }
+        const idade = ultimaIdade(itens);
+        if (idade >= limite) break;
+        if (itens.length >= TETO || Date.now() - t0Carga > TEMPO_MAX) { cortado = { n: itens.length, h: idade }; break; }
+        const antes = contarEls();
         const cont = raizFeed() && raizFeed().querySelector('ytd-continuation-item-renderer');
         if (!cont) { fimFeed = true; break; }
         const se = document.scrollingElement || document.documentElement;
         se.scrollTop = se.scrollHeight;
         try { cont.scrollIntoView({ block: 'end' }); } catch (_) {}
-        const ok = await esperar(() => ((lerFeed() || []).length > antes), 8000);
-        if (!ok) { fimFeed = true; break; }
+        const ok = await esperar(() => contarEls() > antes, 8000); // só conta elementos: relê o feed inteiro a cada 250 ms seria O(n) à toa
+        if (ok && (lerFeed() || []).length > itens.length) semNovo = 0; else if (++semNovo >= SEM_NOVO) { fimFeed = true; break; }
       }
-    } finally { carregando = false; }
+    } finally { carregando = false; memoCarga = null; }
     desenhar();
   }
   const esperar = (f, ms) => new Promise((ok) => { const t0 = Date.now(); const tk = () => { if (!ativa) return ok(false); if (f()) return ok(true); if (Date.now() - t0 > ms) return ok(false); setTimeout(tk, 250); }; tk(); });
@@ -130,8 +148,8 @@
   const noPeriodo = (it) => (it.tipo === 'agendado' || it.tipo === 'estreia' ? true : it.tipo === 'aoVivo' ? true : !!it.idade && it.idade.min < periodo);
   const concluido = (it) => (marcas[it.id] && marcas[it.id].s === 'v') || it.prog >= 90;
   const pulado = (it) => marcas[it.id] && marcas[it.id].s === 'p';
-  function lista() {
-    const itens = (lerFeed() || []).filter((it) => filtroOk(it) && noPeriodo(it));
+  function lista(lido) {
+    const itens = (lido || lerFeed() || []).filter((it) => filtroOk(it) && noPeriodo(it));
     // ordem: mais antigo primeiro (o feed vem do mais novo para o mais antigo)
     itens.sort((a, b) => ((b.idade ? b.idade.min : -1) - (a.idade ? a.idade.min : -1)));
     if (SINT.S.emdiaInverter) itens.reverse();
@@ -267,6 +285,7 @@
           <div class="mt">${it.canal ? `<span>${esc(it.canal)}</span>` : ''}<span>${esc(linha2)}</span></div>
           ${p ? `<button type="button" class="undo" data-undo="${esc(it.id)}">${esc(T.edDesfazer)}</button>` : ''}</div></div></div>`;
   }
+  let desenhoId = 0;
   function desenhar() {
     if (!ativa || !root) return;
     const T = L(), feed = lerFeed();
@@ -274,8 +293,9 @@
     const sc = ed.scrollTop;
     root.querySelector('.sint').dataset.theme = tema();
     ed.classList.toggle('selecao', selecionando);
-    let corpo;
-    const todos = feed ? lista() : [];
+    let corpo, resto = [];
+    alturaGrade = Math.max(alturaGrade, (ed.querySelector('.grid') || {}).offsetHeight || 0);
+    const todos = feed ? lista(feed) : [];
     const vis = todos.filter((it) => SINT.S.emdiaMostrarPulados || !pulado(it) || recemPulados.has(it.id));
     const { ver, ok } = contagem(todos);
     const fila = SINT.fila && SINT.fila.estado();
@@ -283,7 +303,11 @@
     if (!feed) corpo = `<div class="vazio"><b>${esc(T.edSemFeed)}</b>${esc(T.edSemFeedSub)}</div>`;
     else if (!todos.length && !carregando) corpo = `<div class="vazio"><b>${esc(T.edVazio)}</b>${esc(T.edVazioSub)}</div>`;
     else if (!ver && !carregando && !SINT.S.emdiaMostrarPulados && !recemPulados.size) corpo = `<div class="vazio"><b>${esc(T.edVazio)}</b>${esc(T.edVazioSub)}</div>`; // nada para ver: tudo visto ou pulado
-    else corpo = `<div class="grid">${vis.map(cardHtml).join('')}</div>`;
+    else { // com muitos cards, só a 1ª fatia entra já; o resto vem em fatias (completar) para não travar a página
+      const ini = vis.length > LIMIAR_FATIA ? vis.slice(0, POR_FATIA) : vis;
+      resto = vis.slice(ini.length);
+      corpo = `<div class="grid">${ini.map(cardHtml).join('')}</div>`;
+    }
     const nSel = selecionados.size;
     ed.innerHTML = `<div class="in"><div class="topo">
       <div class="hd"><h1>${ICO_ED}Em Dia</h1><span class="sub">${esc(SINT.S.emdiaInverter ? T.edSubNovo : T.edSubAntigo)}</span><span class="sp"></span>
@@ -304,16 +328,37 @@
           <button class="btn pri" type="button" data-act="selPularComecar"${nSel ? '' : ' disabled'}>${ICO_PLAY}${esc(T.edPularEComecar)}</button>
           <button class="btn sec" type="button" data-act="selSair">${esc(T.edCancelar)}</button></div>` : ''}
       ${confirmarTodos ? `<div class="conf" role="alertdialog"><span>${esc(T.edConfTodos(ver))}</span><button class="btn sec" type="button" data-act="nao">${esc(T.edCancelar)}</button><button class="btn pri" type="button" data-act="sim">${esc(T.edMarcar)}</button></div>` : ''}
-      <div class="st" role="status">${carregando ? esc(T.edCarregando(lidos)) : feed && fimFeed && lidos >= TETO ? esc(T.edTeto(TETO)) : ''}</div></div>
+      <div class="st" role="status">${carregando ? esc(T.edCarregando(lidos)) : feed && cortado ? esc(T.edTeto(cortado.n, D.dataAte(cortado.h, SINT.lang))) : ''}</div></div>
       ${corpo}</div>`;
+    const gr = ed.querySelector('.grid');
+    if (resto.length && gr) gr.style.minHeight = alturaGrade + 'px'; // mantém a rolagem onde estava enquanto as fatias chegam
+    if (!resto.length) alturaGrade = 0;
     ed.scrollTop = sc;
     ligar(ed);
+    const eu = ++desenhoId;
+    if (resto.length && gr) completar(gr, resto, eu);
+  }
+  // acrescenta os cards restantes em fatias (um redesenho novo cancela as fatias pendentes)
+  function completar(grade, resto, eu) {
+    let i = 0;
+    const passo = () => {
+      if (eu !== desenhoId || !ativa || !grade.isConnected) return;
+      const f = document.createElement('div'); // o HTML (já escapado por cardHtml) é lido por DOMParser, num documento à parte
+      const lote = new DOMParser().parseFromString('<body>' + resto.slice(i, i + POR_FATIA).map(cardHtml).join(''), 'text/html').body;
+      i += POR_FATIA; f.append(...[...lote.children].map((n) => document.adoptNode(n)));
+      ligarCards(f); grade.append(...f.children);
+      if (i < resto.length) setTimeout(passo, 16); else { grade.style.minHeight = ''; alturaGrade = 0; }
+    };
+    setTimeout(passo, 0);
   }
   function ligar(ed) {
-    ed.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { periodo = +b.dataset.per; recemPulados = new Set(); confirmarTodos = false; selecionados = new Set(); try { ext.storage.local.set({ [K_PER]: periodo }); } catch (_) {} desenhar(); carregar(periodo); }));
+    ed.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { alturaGrade = 0; periodo = +b.dataset.per; recemPulados = new Set(); confirmarTodos = false; selecionados = new Set(); try { ext.storage.local.set({ [K_PER]: periodo }); } catch (_) {} desenhar(); carregar(periodo); }));
+    ed.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.act)));
+    ligarCards(ed);
+  }
+  function ligarCards(ed) {
     ed.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', async (e) => { e.preventDefault(); e.stopPropagation(); recemPulados.add(b.dataset.skip); await marcar(b.dataset.skip, 'p'); desenhar(); }));
     ed.querySelectorAll('[data-undo]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); await marcar(b.dataset.undo, null); desenhar(); }));
-    ed.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => acao(b.dataset.act)));
     // modo Selecionar: clique no card marca/desmarca (em vez de abrir o vídeo)
     ed.querySelectorAll('.cd').forEach((c) => c.addEventListener('click', (e) => {
       if (!selecionando) return;
