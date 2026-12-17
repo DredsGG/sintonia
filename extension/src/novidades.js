@@ -2,6 +2,9 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.SINT_NOVIDADES = {
   pt: {
+    '1.2.7': [
+      'O teatro automático espera o player ficar pronto e clica uma vez só, mesmo com o YouTube lento (antes podia abrir e fechar de novo).',
+    ],
     '1.2.6': [
       'Mais proteção interna contra textos estranhos vindos de vídeos e de servidores; nada muda no uso.',
     ],
@@ -97,6 +100,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   en: {
+    '1.2.7': [
+      'Auto theater mode now waits for the player to be ready and clicks only once, even on a slow YouTube (before, it could open and close again).',
+    ],
     '1.2.6': [
       'Extra internal protection against odd text coming from videos and servers; nothing changes in use.',
     ],
@@ -192,6 +198,9 @@ globalThis.SINT_NOVIDADES = {
     ],
   },
   es: {
+    '1.2.7': [
+      'El modo cine automático espera a que el reproductor esté listo y hace un solo clic, incluso con YouTube lento (antes podía abrirse y cerrarse otra vez).',
+    ],
     '1.2.6': [
       'Más protección interna contra textos extraños de videos y servidores; nada cambia en el uso.',
     ],

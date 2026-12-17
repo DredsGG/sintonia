@@ -140,7 +140,7 @@
   const onPausa = () => cinemaPintar(false);
   async function aoTrocar() {
     prender();
-    if (!naVideo()) { eraWatch = false; ultimoVid = ''; ultimoCanal = ''; pintarBotaoVel(); cinemaPintar(); return; }
+    if (!naVideo()) { teatroParar(); eraWatch = false; ultimoVid = ''; ultimoCanal = ''; pintarBotaoVel(); cinemaPintar(); return; }
     const id = SINT.page.videoId, can = canalId() || '';
     if (id === ultimoVid && can && can !== ultimoCanal) { ultimoCanal = can; reaplicacoes = 0; aplicarVel('perfil'); await aplicarVolQual(); } // o canal chegou depois do vídeo
     if (id !== ultimoVid) {
@@ -163,27 +163,52 @@
       if (['velocidade', 'velPadrao', 'perfilCanal', 'on'].some((k) => k in m)) { reaplicacoes = 0; aplicarVel('ajuste'); }
       if (['volMax', 'qualidade', 'qualPadrao'].some((k) => k in m)) aplicarVolQual();
       if ('cinema' in m) cinemaPintar();
-      if ('teatroAuto' in m && m.teatroAuto) teatro();
+      if ('teatroAuto' in m) { if (m.teatroAuto) teatro(); else teatroParar(); }
       pintarBotaoVel();
     }),
     SINT.on('lang', () => pintarBotaoVel()),
   ];
 
   // ───────────────────────── teatro automático e modo cinema ─────────────────────────
-  // o clique só vale com a barra do player pronta: tenta até confirmar (no máximo 3 cliques em 10 s)
-  let teatroT = 0;
+  // teatro automático por evento (sem laço de tempo): espera a barra do player aparecer (MutationObserver no #movie_player) e dá UM clique;
+  // quem confirma é o atributo `theater` do ytd-watch-flexy, também por MutationObserver. Nunca clica de novo enquanto o 1º pode estar em curso
+  // (o YouTube lento demora a pôr o atributo; um 2º clique desfazia o teatro). Só se o atributo não vier em 8 s, tenta mais uma vez (no máximo 2 cliques).
+  let teatroObs = null, teatroEsp = 0, teatroVig = 0, teatroUltimo = 0; // teatroUltimo: hora do último clique, vale entre chamadas de teatro()
+  function teatroParar() { if (teatroObs) teatroObs.disconnect(); teatroObs = null; clearTimeout(teatroEsp); clearTimeout(teatroVig); }
   function teatro(forcar) {
     if (!SINT.ativo() || (!S.teatroAuto && !forcar) || document.fullscreenElement) return;
-    const fl0 = document.querySelector('ytd-watch-flexy');
     if (forcar) { const b = document.querySelector('#movie_player .ytp-size-button'); if (b) b.click(); return; }
-    if (fl0 && fl0.hasAttribute('theater')) return;
-    clearInterval(teatroT);
-    let cliques = 0, ultimo = 0; const t0 = Date.now();
-    teatroT = setInterval(() => {
+    teatroParar();
+    const fl0 = document.querySelector('ytd-watch-flexy');
+    if (!naVideo() || (fl0 && fl0.hasAttribute('theater'))) return;
+    let cliques = 0, observando = null;
+    const ver = () => {
       const fl = document.querySelector('ytd-watch-flexy'), b = document.querySelector('#movie_player .ytp-size-button');
-      if (!S.teatroAuto || !naVideo() || (fl && fl.hasAttribute('theater')) || cliques >= 3 || Date.now() - t0 > 10000) { clearInterval(teatroT); return; }
-      if (fl && b && b.getClientRects().length && Date.now() - ultimo > 2500) { cliques++; ultimo = Date.now(); b.click(); }
-    }, 400);
+      if (!SINT.ativo() || !S.teatroAuto || !naVideo() || document.fullscreenElement || (fl && fl.hasAttribute('theater'))) { teatroParar(); return; }
+      const mp0 = document.getElementById('movie_player');
+      if (observando !== mp0) { observando = mp0; observar(); } // o #movie_player nasceu (ou foi trocado) depois: passa a vigiar a barra dele
+      const livre = Date.now() - teatroUltimo > 8000 && cliques < 2; // nunca um 2º clique enquanto o 1º pode estar em curso (vale também se teatro() for chamado de novo)
+      if (livre && fl && b && b.getClientRects().length) {
+        cliques++; teatroUltimo = Date.now(); b.click();
+        clearTimeout(teatroEsp); teatroEsp = setTimeout(ver, 8100);
+        clearTimeout(teatroVig); teatroVig = setTimeout(teatroParar, 60000);
+      } else if (cliques < 2 && fl && b && b.getClientRects().length) { // só a espera do último clique (de outra chamada) impede: volta a olhar quando ela acabar
+        clearTimeout(teatroEsp); teatroEsp = setTimeout(ver, Math.max(100, 8000 - (Date.now() - teatroUltimo) + 100));
+      }
+    };
+    function observar() {
+      if (teatroObs) teatroObs.disconnect();
+      teatroObs = new MutationObserver(ver);
+      const mp0 = document.getElementById('movie_player'), fl = document.querySelector('ytd-watch-flexy');
+      if (mp0) teatroObs.observe(mp0, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+      if (mp0 && mp0.parentElement) teatroObs.observe(mp0.parentElement, { childList: true }); // pai estável: percebe a troca do #movie_player inteiro
+      else teatroObs.observe(document.documentElement, { subtree: true, childList: true });
+      if (fl) teatroObs.observe(fl, { attributes: true, attributeFilter: ['theater'] });
+    }
+    teatroVig = setTimeout(teatroParar, 60000); // vigia: a página que nunca ficou pronta não deixa o observador preso
+    observando = document.getElementById('movie_player');
+    observar();
+    ver();
   }
   // cinema: quatro faixas escuras em volta do player (não encostam no vídeo nem roubam o clique dele).
   // Posição só quando algo muda (rolagem, tamanho da janela, tamanho do player), nada de laço por quadro (pesava: medido na revisão).
@@ -365,7 +390,7 @@
   const onFs = () => cinemaPintar();
   document.addEventListener('fullscreenchange', onFs);
   SINT.onStop(() => {
-    offs.forEach((f) => f()); offVol(); offQual(); clearInterval(tk); clearInterval(teatroT); if (cineRO) cineRO.disconnect();
+    offs.forEach((f) => f()); offVol(); offQual(); clearInterval(tk); teatroParar(); if (cineRO) cineRO.disconnect();
     removeEventListener('scroll', cinemaPosicionar); removeEventListener('resize', cinemaPosicionar);
     if (vid) { vid.removeEventListener('ratechange', onRate); vid.removeEventListener('loadeddata', onCarregou); vid.removeEventListener('playing', onTocando); vid.removeEventListener('pause', onPausa); }
     removeEventListener('wheel', onWheel, { capture: true }); removeEventListener('keydown', onKey, true);
